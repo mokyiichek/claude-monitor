@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Claude Monitor</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --card: #161b22;
+    --border: #30363d;
+    --text: #e6edf3;
+    --dim: #7d8590;
+    --accent: #58a6ff;
+    --green: #3fb950;
+    --yellow: #d29922;
+    --orange: #f0883e;
+    --red: #f85149;
+    --purple: #bc8cff;
+    --pink: #f778ba;
+    --cyan: #39d2c0;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 20px;
+  }
+  .header {
+    text-align: center;
+    margin-bottom: 20px;
+  }
+  .header h1 {
+    font-size: 1.4em;
+    font-weight: 600;
+    letter-spacing: 1px;
+    color: var(--accent);
+  }
+  .tabs {
+    display: flex;
+    justify-content: center;
+    gap: 4px;
+    margin-bottom: 20px;
+  }
+  .tab {
+    padding: 8px 24px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--dim);
+    cursor: pointer;
+    font-size: 0.9em;
+    border-radius: 6px;
+    transition: all 0.2s;
+  }
+  .tab:hover { color: var(--text); border-color: var(--dim); }
+  .tab.active {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+  }
+  .summary {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px 30px;
+    margin-bottom: 20px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 30px;
+  }
+  .stat { text-align: center; }
+  .stat .value {
+    font-size: 1.8em;
+    font-weight: 700;
+  }
+  .stat .label {
+    font-size: 0.8em;
+    color: var(--dim);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .cost-value { color: var(--green); }
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 20px;
+    overflow: hidden;
+  }
+  .card h2 {
+    font-size: 0.85em;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 14px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .card-daily h2 { color: var(--yellow); border-color: var(--yellow); }
+  .card-project h2 { color: var(--cyan); border-color: var(--cyan); }
+  .card-model h2 { color: var(--purple); border-color: var(--purple); }
+  .card-activity h2 { color: var(--orange); border-color: var(--orange); }
+  .card-tools h2 { color: var(--pink); border-color: var(--pink); }
+  .card-mcp h2 { color: var(--green); border-color: var(--green); }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 6px;
+    font-size: 0.85em;
+  }
+  .row-label {
+    min-width: 120px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--dim);
+  }
+  .row-bar-container {
+    flex: 1;
+    height: 18px;
+    background: rgba(255,255,255,0.04);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .row-bar {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 0.5s ease;
+  }
+  .row-values {
+    min-width: 130px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .loading {
+    text-align: center;
+    padding: 60px;
+    color: var(--dim);
+    font-size: 1.1em;
+  }
+  .token-row {
+    display: flex;
+    gap: 20px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-top: 4px;
+  }
+  .token-stat {
+    font-size: 0.75em;
+    color: var(--dim);
+  }
+  .token-stat span { color: var(--text); font-weight: 500; }
+  .footer {
+    text-align: center;
+    color: var(--dim);
+    font-size: 0.75em;
+    margin-top: 24px;
+    padding-bottom: 10px;
+  }
+  /* Gradient bar colors */
+  .bar-yellow { background: linear-gradient(90deg, #d29922, #f0883e); }
+  .bar-cyan { background: linear-gradient(90deg, #39d2c0, #58a6ff); }
+  .bar-purple { background: linear-gradient(90deg, #8b5cf6, #bc8cff); }
+  .bar-orange { background: linear-gradient(90deg, #f85149, #f0883e); }
+  .bar-pink { background: linear-gradient(90deg, #f778ba, #bc8cff); }
+  .bar-green { background: linear-gradient(90deg, #3fb950, #39d2c0); }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>CLAUDE MONITOR</h1>
+</div>
+
+<div class="tabs">
+  <div class="tab" data-range="today">Today</div>
+  <div class="tab active" data-range="week">7 Days</div>
+  <div class="tab" data-range="month">This Month</div>
+</div>
+
+<div id="app"><div class="loading">Loading session data...</div></div>
+
+<div class="footer">
+  <span id="last-refresh"></span> &middot; auto-refreshes every 10s<br>
+  Claude Monitor &mdash; reads ~/.claude session transcripts locally
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => document.querySelectorAll(s);
+let currentRange = "week";
+
+function fmt(n) { return n.toLocaleString(); }
+function fmtCost(n) { return "$" + n.toFixed(2); }
+function fmtTokens(n) {
+  if (n >= 1e6) return (n / 1e6).toFixed(1) + "M";
+  if (n >= 1e3) return (n / 1e3).toFixed(1) + "K";
+  return n.toString();
+}
+
+function sortedEntries(obj, key) {
+  return Object.entries(obj).sort((a, b) => b[1][key] - a[1][key]);
+}
+
+function sortedEntriesVal(obj) {
+  return Object.entries(obj).sort((a, b) => b[1] - a[1]);
+}
+
+function makeBarRows(entries, maxVal, colorClass, formatFn) {
+  return entries.map(([label, val]) => {
+    const pct = maxVal > 0 ? (val / maxVal) * 100 : 0;
+    return `
+      <div class="row">
+        <div class="row-label" title="${label}">${label}</div>
+        <div class="row-bar-container">
+          <div class="row-bar ${colorClass}" style="width:${pct}%"></div>
+        </div>
+        <div class="row-values">${formatFn(val)}</div>
+      </div>`;
+  }).join("");
+}
+
+function render(data) {
+  const rangeLabel = currentRange === "today" ? "Today" : currentRange === "week" ? "7 Days" : "This Month";
+
+  // Daily - sort by date
+  const dailyEntries = Object.entries(data.daily).sort((a, b) => a[0].localeCompare(b[0]));
+  const maxDailyCost = Math.max(...dailyEntries.map(e => e[1].cost), 0.01);
+  const dailyRows = dailyEntries.map(([day, v]) => {
+    const pct = (v.cost / maxDailyCost) * 100;
+    const shortDay = day.slice(5); // MM-DD
+    return `
+      <div class="row">
+        <div class="row-label">${shortDay}</div>
+        <div class="row-bar-container">
+          <div class="row-bar bar-yellow" style="width:${pct}%"></div>
+        </div>
+        <div class="row-values">${fmtCost(v.cost)}&ensp;${fmt(v.calls)}</div>
+      </div>`;
+  }).join("");
+
+  // By Project
+  const projEntries = sortedEntries(data.byProject, "cost");
+  const maxProjCost = projEntries.length ? projEntries[0][1].cost : 0.01;
+  const projRows = projEntries.map(([name, v]) => {
+    const pct = (v.cost / maxProjCost) * 100;
+    return `
+      <div class="row">
+        <div class="row-label" title="${name}">${name}</div>
+        <div class="row-bar-container">
+          <div class="row-bar bar-cyan" style="width:${pct}%"></div>
+        </div>
+        <div class="row-values">${fmtCost(v.cost)}&ensp;${v.sessions}</div>
+      </div>`;
+  }).join("");
+
+  // By Model
+  const modelEntries = sortedEntries(data.byModel, "cost");
+  const maxModelCost = modelEntries.length ? modelEntries[0][1].cost : 0.01;
+  const modelRows = modelEntries.map(([name, v]) => {
+    const pct = (v.cost / maxModelCost) * 100;
+    return `
+      <div class="row">
+        <div class="row-label">${name}</div>
+        <div class="row-bar-container">
+          <div class="row-bar bar-purple" style="width:${pct}%"></div>
+        </div>
+        <div class="row-values">${fmtCost(v.cost)}&ensp;${fmt(v.calls)}</div>
+      </div>`;
+  }).join("");
+
+  // By Activity
+  const actEntries = sortedEntries(data.byActivity, "cost");
+  const maxActCost = actEntries.length ? actEntries[0][1].cost : 0.01;
+  const actColors = {
+    Conversation: "#58a6ff", Coding: "#3fb950", Exploration: "#f0883e",
+    Planning: "#d29922", Execution: "#f85149", Delegation: "#bc8cff",
+    Research: "#39d2c0", "Task Mgmt": "#7d8590", MCP: "#f778ba",
+    Skills: "#8b5cf6", Other: "#484f58"
+  };
+  const actRows = actEntries.map(([name, v]) => {
+    const pct = (v.cost / maxActCost) * 100;
+    const color = actColors[name] || "#58a6ff";
+    return `
+      <div class="row">
+        <div class="row-label" style="color:${color};font-weight:600">${name}</div>
+        <div class="row-bar-container">
+          <div class="row-bar" style="width:${pct}%;background:${color}"></div>
+        </div>
+        <div class="row-values">${fmtCost(v.cost)}&ensp;${fmt(v.turns)}</div>
+      </div>`;
+  }).join("");
+
+  // Core Tools
+  const toolEntries = sortedEntriesVal(data.coreTools).slice(0, 12);
+  const maxTools = toolEntries.length ? toolEntries[0][1] : 1;
+  const toolRows = makeBarRows(
+    toolEntries.map(([n, v]) => [n, v]),
+    maxTools, "bar-pink",
+    (v) => fmt(v)
+  );
+
+  // MCP Servers
+  const mcpEntries = sortedEntriesVal(data.mcpServers);
+  const maxMcp = mcpEntries.length ? mcpEntries[0][1] : 1;
+  const mcpRows = mcpEntries.length
+    ? makeBarRows(mcpEntries.map(([n, v]) => [n, v]), maxMcp, "bar-green", (v) => fmt(v))
+    : '<div class="row" style="color:var(--dim);font-size:0.85em">No MCP server calls found</div>';
+
+  const headerCol = data.totalCost > 100 ? "var(--red)" : data.totalCost > 20 ? "var(--orange)" : "var(--green)";
+
+  // 5-hour rolling window (Max plan limit window)
+  const w = data.window5h || { cost: 0, calls: 0, inputTokens: 0, outputTokens: 0, cacheWriteTokens: 0, cacheReadTokens: 0, lastTs: null };
+  const wTotalTokens = w.inputTokens + w.outputTokens + w.cacheWriteTokens + w.cacheReadTokens;
+  const wActive = w.lastTs ? new Date(w.lastTs).toLocaleTimeString() : "—";
+
+  $("#app").innerHTML = `
+    <div class="summary">
+      <div class="stat" title="Indicative — you are on Max plan, not API metered">
+        <div class="value" style="color:${headerCol}">${fmtCost(data.totalCost)}</div>
+        <div class="label">Est. API Cost (indicative)</div>
+      </div>
+      <div class="stat">
+        <div class="value">${fmt(data.totalCalls)}</div>
+        <div class="label">API Calls</div>
+      </div>
+      <div class="stat">
+        <div class="value">${fmt(data.sessions)}</div>
+        <div class="label">Sessions</div>
+      </div>
+      <div class="stat">
+        <div class="value">${data.cacheHitRate}%</div>
+        <div class="label">Cache Hit</div>
+      </div>
+    </div>
+    <div class="summary" style="background:linear-gradient(90deg,#161b22,#1d2530);border-color:var(--purple)">
+      <div class="stat" title="Rolling 5-hour window — Max plan rate-limit window">
+        <div class="value" style="color:var(--purple)">${fmtTokens(wTotalTokens)}</div>
+        <div class="label">5h Window · Total Tokens</div>
+      </div>
+      <div class="stat">
+        <div class="value">${fmtTokens(w.inputTokens + w.cacheWriteTokens + w.cacheReadTokens)}</div>
+        <div class="label">5h · Input (incl. cache)</div>
+      </div>
+      <div class="stat">
+        <div class="value">${fmtTokens(w.outputTokens)}</div>
+        <div class="label">5h · Output</div>
+      </div>
+      <div class="stat">
+        <div class="value">${fmt(w.calls)}</div>
+        <div class="label">5h · Calls</div>
+      </div>
+      <div class="stat">
+        <div class="value" style="font-size:1em;padding-top:8px">${wActive}</div>
+        <div class="label">5h · Last Activity</div>
+      </div>
+    </div>
+    <div class="token-row" style="margin-bottom:20px">
+      <div class="token-stat"><span>${fmtTokens(data.totalInputTokens)}</span> input</div>
+      <div class="token-stat"><span>${fmtTokens(data.totalOutputTokens)}</span> output</div>
+      <div class="token-stat"><span>${fmtTokens(data.totalCacheWriteTokens)}</span> cache write</div>
+      <div class="token-stat"><span>${fmtTokens(data.totalCacheReadTokens)}</span> cache read</div>
+    </div>
+    <div class="grid">
+      <div class="card card-daily">
+        <h2>Daily Activity <span style="float:right;font-size:0.85em;color:var(--dim)">cost &ensp; calls</span></h2>
+        ${dailyRows || '<div style="color:var(--dim)">No data</div>'}
+      </div>
+      <div class="card card-project">
+        <h2>By Project <span style="float:right;font-size:0.85em;color:var(--dim)">cost &ensp; sess</span></h2>
+        ${projRows || '<div style="color:var(--dim)">No data</div>'}
+      </div>
+    </div>
+    <div class="grid">
+      <div class="card card-model">
+        <h2>By Model <span style="float:right;font-size:0.85em;color:var(--dim)">cost &ensp; calls</span></h2>
+        ${modelRows || '<div style="color:var(--dim)">No data</div>'}
+      </div>
+      <div class="card card-activity">
+        <h2>By Activity <span style="float:right;font-size:0.85em;color:var(--dim)">cost &ensp; turns</span></h2>
+        ${actRows || '<div style="color:var(--dim)">No data</div>'}
+      </div>
+    </div>
+    <div class="grid">
+      <div class="card card-tools">
+        <h2>Core Tools <span style="float:right;font-size:0.85em;color:var(--dim)">calls</span></h2>
+        ${toolRows || '<div style="color:var(--dim)">No data</div>'}
+      </div>
+      <div class="card card-mcp">
+        <h2>MCP Servers <span style="float:right;font-size:0.85em;color:var(--dim)">calls</span></h2>
+        ${mcpRows}
+      </div>
+    </div>
+  `;
+}
+
+async function fetchData(range) {
+  const res = await fetch("/api/stats?range=" + range);
+  return res.json();
+}
+
+let refreshTimer = null;
+const REFRESH_INTERVAL = 10000; // 10 seconds
+
+async function load(range, showLoading) {
+  currentRange = range;
+  $$(".tab").forEach(t => t.classList.toggle("active", t.dataset.range === range));
+  if (showLoading) $("#app").innerHTML = '<div class="loading">Loading session data...</div>';
+  const data = await fetchData(range);
+  render(data);
+  updateLastRefreshed();
+}
+
+function updateLastRefreshed() {
+  const el = document.getElementById("last-refresh");
+  if (el) el.textContent = "Last updated: " + new Date().toLocaleTimeString();
+}
+
+function startAutoRefresh() {
+  if (refreshTimer) clearInterval(refreshTimer);
+  refreshTimer = setInterval(() => load(currentRange, false), REFRESH_INTERVAL);
+}
+
+document.addEventListener("click", (e) => {
+  if (e.target.classList.contains("tab")) {
+    load(e.target.dataset.range, true);
+    startAutoRefresh();
+  }
+});
+
+load("week", true).then(startAutoRefresh);
+</script>
+</body>
+</html>

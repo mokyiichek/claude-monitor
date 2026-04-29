@@ -1,0 +1,26 @@
+{
+  "name": "claude-monitor",
+  "version": "1.0.0",
+  "description": "Local web dashboard for Claude Code session transcripts — usage, cost, tool/MCP breakdown, 5h rolling window. Zero deps.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mokyiichek/claude-monitor.git"
+  },
+  "keywords": [
+    "claude",
+    "claude-code",
+    "anthropic",
+    "dashboard",
+    "monitor",
+    "usage",
+    "cost"
+  ],
+  "license": "MIT"
+}
